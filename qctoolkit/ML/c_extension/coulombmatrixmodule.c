@@ -1,6 +1,7 @@
 // C routine to read CUBE file
 
 #include <Python.h>
+#include <limits.h>
 #include <numpy/arrayobject.h>
 #include "utilities.h"
 
@@ -10,7 +11,7 @@
 // or what ever computation need to be done
 // only minor changes should be necessary
 // to interface other type of calculation
-void coulombmatrix(char* inp, 
+int coulombmatrix(char* inp, 
                     int dim, 
                     double** coulombMatrix,
                     int dims[2])
@@ -29,6 +30,11 @@ void coulombmatrix(char* inp,
   // read xyz file into coord and Z
   fr = fopen(inp, "r");
   fscanf(fr, "%d", &Na);
+  if(Na < 0 || Na > dim || (dim > 0 && dim > INT_MAX / dim)){
+    fclose(fr);
+    free(string);
+    return -1;
+  }
   coord = (double *) malloc(Na * 3 * sizeof(double));
   Z = (int *) malloc(Na * sizeof(int));
   for(i=0;i<2;i++){
@@ -64,6 +70,7 @@ void coulombmatrix(char* inp,
   free(string);
   free(coord);
   free(Z);
+  return 0;
 }
 
 ///////////////////////////////////////
@@ -94,7 +101,11 @@ static PyObject * coulomb_matrix(PyObject * self, PyObject * args){
   // run the actual function
   // NOTE the data is passed as datatype double**
   // to allocate memory in the function
-  coulombmatrix(input, dim, &coulombMatrix, dims);
+  if(coulombmatrix(input, dim, &coulombMatrix, dims) < 0){
+    PyErr_SetString(PyExc_ValueError,
+                    "invalid number of atoms or matrix size");
+    return NULL;
+  }
 
   // numpy C-API: allocate memory to copy C-array data
   // Assume 1-D C-array, N-D numpy array will be filled as
